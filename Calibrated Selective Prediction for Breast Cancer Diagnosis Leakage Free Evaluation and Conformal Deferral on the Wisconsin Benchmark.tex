@@ -1,0 +1,301 @@
+\documentclass[conference,letterpaper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,graphicx,booktabs,tikz}
+\usetikzlibrary{arrows.meta}
+
+% Shows a figure image if the file exists, otherwise a placeholder box
+\newcommand{\paperfig}[1]{\IfFileExists{#1}{\includegraphics[width=0.62\columnwidth]{#1}}%
+  {\fbox{\parbox[c][4cm][c]{0.75\columnwidth}{\centering Missing figure file: \texttt{#1}}}}}
+
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+
+\linespread{0.965}
+\begin{document}
+
+\title{Calibrated Selective Prediction for Breast Cancer Diagnosis: Leakage-Free Evaluation and Conformal Deferral on the Wisconsin Benchmark}
+
+\newcommand{\srm}{\textit{Department of Computer Science and Engineering}\\
+\textit{SRM Institute of Science and Technology, Delhi-NCR Campus}\\
+Modinagar, Ghaziabad, U.P., India\\}
+\author{\IEEEauthorblockN{Maanya Tyagi}
+\IEEEauthorblockA{\srm maanyatyagi4@gmail.com}
+\and
+\IEEEauthorblockN{Vishant Bhardwaj}
+\IEEEauthorblockA{\srm vishantbhardwaj06@gmail.com}
+\and
+\IEEEauthorblockN{Amit Kukker$^{*}$}
+\IEEEauthorblockA{\srm $^{*}$amit.kukker@gmail.com}
+\and
+\IEEEauthorblockN{Sudhir Dawra}
+\IEEEauthorblockA{\srm sudhird1@srmist.edu.in}}
+
+\maketitle
+
+\begin{abstract}
+Many studies on the Wisconsin Diagnostic Breast Cancer (WDBC) dataset state accuracy from a single hold-out split which often use the same data for adjusting and testing and depending only on accuracy. use a stricter testing method: repeated nested cross-validation (5 folds $\times$ 5 repeats) with all data transformations fitted on training data only. also study a calibrated stacking classifier with three decision layers: a threshold designed to meet a target sensitivity, a threshold based on the cost ratio of errors and class-conditional conformal prediction to discuss uncertain cases to a pathologist. The presented classifier got 97.3\% accuracy and an AUC of 0.996 which match a tuned radial basis function which help vector machine (RBF-SVM) at 97.3\% accuracy with no statistically importance difference. The main findings issue testing and decision-making rather than model complexity. Scaling the test set using its own statistics as done in a popular open-source notebook which reduces accuracy to 92.2\% and increases false alarms from 5 to 39 per 569 patients. The sensitivity-based threshold got an observed sensitivity of 98.0\%, meeting its 98\% target on unseen data. Using calibrated probabilities with a cost-based threshold reduces expected cost to 36\%--45\% at a cost ratio of 20as compared with two unadjusted baselines. The conformal layer meets its class-wise coverage targets. At an error level of 0.05 it refers 2.8\% of patients to a pathologist and reduces missed malignant cases in automatic decisions to 5.0 per 569 patients as compared with 8.6 without deferral; however, this difference is not statistically important at the 5\% level (corrected $p = 0.06$). Ablation studies show that correlation-based feature pruning removes unnecessary features without reducing performance. However, common sub-feature ranking and stacking give no statistically significant improvement over ANOVA-F feature ranking and the best individual base learner. Overall, the results show that careful testing and suitable decision rules matter more than model complexity for the WDBC dataset.
+\end{abstract}
+
+\begin{IEEEkeywords}
+breast cancer, calibration, conformal prediction, selective classification, stacking ensemble, nested cross-validation
+\end{IEEEkeywords}
+
+\section{Introduction}
+Fine-needle aspiration (FNA) is a minimally invasive procedure used in breast cancer diagnosis. The Wisconsin Diagnostic Breast Cancer (WDBC) dataset \cite{b1} have 30 numerical features taken from digitized FNA images of 569 patients and is mostly used to test classification algorithms. Although many studies state accuracy in the mid-to-high 90\% range their testing methods have limitations. For example, a widely shared open-source project \cite{b2} state around 97\% accuracy using a radial basis function support vector machine (RBF-SVM), min--max scaling and grid search. Single hold-out testing can be sensitive to individual errors: one decision error in a test set of 114 cases changes accuracy by 0.9 percentage points. Scaling test data using its own minimum and range instead of training-set statistics can also cause errors while tuning and testing on the same data can show selection bias \cite{b3}, \cite{b4}. Moreover, accuracy alone does not show the greater cost of missing malignant tumors or the stability of predicted probabilities. To show these issues made a leakage-free testing pipeline focused on clinical costs and a decision system that can denote uncertain cases to a pathologist. first examine the testing choices in \cite{b2} using 200 random hold-out splits and 25 nested cross-validation folds. then made a calibrated stacking classifier with two probability-based decision rules: a sensitivity-constrained threshold learned from out-of-fold predictions and a cost-ratio threshold. A class-conditional (Mondrian) conformal layer makes an automatic prediction only when exactly one class is likely; otherwise, the case is referred for review. Then test out-of-sample class-wise coverage and compare this method with a simple probability-band method and conformal prediction used to a tuned SVM. Finally, ablation studies such as consensus feature ranking with correlation pruning (CFR-P), analyze the input of individual components. The results show that the full pipeline does not improve accuracy over a properly tuned SVM and neither consensus feature ranking nor stacking give a statistically significant gain. However, the scaling choice in \cite{b2} can notably change error rates. The sensitivity-constrained threshold meets its target on unseen data while probability calibration improves the usefulness of cost-ratio thresholds. At a cost ratio of 20, the calibrated method reduces expected cost by 36\%--45\% compared with two unadjusted baselines. At $\alpha = 0.05$, conformal prediction refers 2.8\% of cases for pathologist review which meets its class-wise coverage targets and reduces missed malignant cases in automatic decisions without a statistically significant difference (corrected $p = 0.06$). Overall, careful testing, probability calibration and clinically appropriate decision rules matter more than added model complexity.
+
+\section{Related Work}
+Mert et al. \cite{b5} followed by the project in \cite{b2} which reduce the 30 WDBC features to one independent component and compare k-NN, neural networks, RBF networks, and SVMs using cross-validation and hold-out splits. Akay \cite{b6} state 99.51\% accuracy using SVM with only five features and suggest that fewer than 30 features may suffice. Stacked generalization \cite{b7} trains a meta-learner on out-of-fold predictions. Gurcan \cite{b8} reports 0.977 accuracy for a stacked model versus 0.971 for the best single model which has a difference of three patients out of 569 that need repeated testing and paired tests. Guyon and Elisseeff \cite{b9} differentiate filter, wrapper and built in feature selection; our study combines many different ranking methods. Shared tuning and testing can cause selection bias \cite{b3}, \cite{b4} while preprocessing leakage harms reproducibility \cite{b10}. therefore fit transformations within training folds and tune models using nested cross-validation. Probability calibration \cite{b11}, \cite{b12} supports cost-based decisions with threshold $1/(1+r)$ when a missed case costs $r$ times as much as a false alarm under the related cost assumptions \cite{b13}. Selective classification allows rejection on uncertain cases and balance coverage and risk \cite{b14}. conformal prediction \cite{b15}, \cite{b16} give prediction sets at a chosen error level while Mondrian conformal prediction targets coverage separately for each class \cite{b15}. Cross-conformal prediction reuses cross-validated scores but lacks a general validity guarantee so check coverage practically \cite{b17}. To our knowledge, none of the WDBC studies reviewed combines repeated nested cross-validation, paired tests, calibrated probabilities, sensitivity-constrained thresholding and class-conditional conformal human review. This research-gap claim is limited to the studies reviewed.
+
+\section{Dataset and Problem Formulation}
+The WDBC dataset have 569 patients: 212 malignant (37.3\%) and 357 benign cases with no missing values. It have 30 features derived from ten nuclear characteristics of digital FNA images \cite{b1}: radius, texture, perimeter, area, smoothness, compactness, concavity, concave points, symmetry and fractal dimension. Each characteristic has three measurements: mean, standard error and ``worst'' (the mean of the three largest values). load the data using scikit-learn \cite{b18}; the CSV give in \cite{b2} contains identical values. define malignant as the positive class ($y = 1$) since scikit-learn codes it as 0 by default which can make recall denote to benign cases rather than clinically important malignant-case sensitivity. Two data properties guide our method: 22 features have skewness more than 1 (up to 5.4 for area error) which motivated a Yeo--Johnson power transform \cite{b19} before distance- or margin-based learning and 26 of the 435 feature pairs have absolute Spearman correlation more than 0.90 which means top-$k$ rankings may select redundant features. therefore treat the task as binary classification, mapping $\mathbf{x} \in \mathbb{R}^{30}$ to three separate outputs: the predicted label, a calibrated malignancy probability and a decision threshold that check for the higher cost of missing malignant cases.
+
+\section{Proposed Method}
+The model, CFR-P Stack with conformal deferral, has five stages (Fig.~\ref{fig:pipe}), and every stage is fitted on training data only.
+
+A Yeo--Johnson transform and standardization are fitted on each training fold. Four feature scorers are used: ANOVA $F$-statistics, mutual information from the nearest neighbor \cite{b20}, $L_1$-regularized logistic regression coefficients \cite{b21}, and importance of random forest impurities \cite{b22}. Their feature rankings are averaged using Borda-style aggregation \cite{b23}. Features are selected in rank order which keep a feature only if its absolute Spearman correlation with every selected feature is less than 0.90. The first $k$ retained features are used where $k \in \{6, 8, 10, 12, 15, 20\}$ is chosen by 3-fold inner cross-validation using the mean log-loss of logistic regression and RBF-SVM. select the smallest $k$ within 1\% of the best loss.
+
+Six base learners with fixed hyperparameters are used: RBF-SVM \cite{b24}, logistic regression, random forest, gradient boosting \cite{b25}, k-NN and a two-layer MLP. Their out-of-fold scores from 5-fold inner cross-validation are combined on the logit scale by a logistic-regression meta-learner \cite{b7}. The base models remain untuned to reduce computational cost and overfitting on the small training set. Meta-learner scores are cross-fitted over five folds and calibrated using Platt's sigmoid method \cite{b12}. We prefer sigmoid calibration to isotonic regression because the training fold contains only 455 patients \cite{b11}.
+
+\textbf{E1: Sensitivity-constrained threshold.} The threshold is the largest $t \le 0.5$ that got at least the target sensitivity $s$ on malignant training cases using cross-fitted probabilities. use $s = 0.98$ as the main target and also test $s \in \{0.95, 0.97, 0.99, 1.00\}$.
+
+\textbf{E2: Cost-based threshold.} If a missed malignant case costs $r$ times as much as a false alarm, the calibrated probability threshold is \cite{b13}
+\[ t^{*} = \frac{1}{1+r}. \]
+Its effectiveness depends on probability calibration which we test.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  box/.style={draw,rounded corners=1pt,align=center,text width=2.05cm,minimum height=1.2cm},
+  dec/.style={box,fill=blue!5,text width=2.5cm,minimum height=0.8cm},
+  >={Stealth[length=1.5mm]}]
+\node[box,fill=black!5] (t) at (0,0) {\textbf{Training fold}\\every step fitted\\on training data only};
+\node[box] (a) at (2.7,0) {\textbf{A. Power transform}\\Yeo--Johnson + standardization};
+\node[box] (b) at (5.4,0) {\textbf{B. CFR-P}\\4 scorers, mean rank,\\drop $|\rho|\ge 0.90$,\\$k$ by inner CV};
+\node[box] (c) at (8.1,0) {\textbf{C. Stack}\\6 base learners,\\logistic meta-learner};
+\node[box] (d) at (10.8,0) {\textbf{D. Platt}\\sigmoid on\\cross-fitted\\scores gives $p$};
+\node[dec] (e1) at (14,1.15) {\textbf{E1.} sensitivity threshold\\$t\le 0.5$, $\ge s$\\of malignant};
+\node[dec] (e2) at (14,0) {\textbf{E2.} cost rule\\flag if $p\ge 1/(1{+}r)$};
+\node[dec] (e3) at (14,-1.15) {\textbf{E3.} conformal deferral\\singleton: decide;\\else defer};
+\draw[->,gray] (t)--(a); \draw[->,gray] (a)--(b); \draw[->,gray] (b)--(c); \draw[->,gray] (c)--(d);
+\foreach \n in {e1,e2,e3} \draw[->,gray] (d.east)--(\n.west);
+\end{tikzpicture}
+\caption{Pipeline of the proposed model. Stages A--D produce a calibrated probability $p$; stage E offers three decision layers that share it.}
+\label{fig:pipe}
+\end{figure*}
+
+\textbf{E3: Conformal deferral.} Cross-fitted calibrated training probabilities form the conformal calibration set which follow a cross-conformal method \cite{b17}; test data are never used. For a labelled case, the nonconformity score is $1 - p(y)$. For each class $c$, let $n_c$ be its calibration sample size and $q_c$ the $\lceil (n_c+1)(1-\alpha)\rceil$-th smallest class-specific score which use infinity if this rank more than $n_c$. A test case have class $c$ if $1 - p(c) \le q_c$. A singleton prediction set gives an automatic decision; an empty set or a set having both classes is referred to a pathologist. This class-conditional (Mondrian) process targets coverage of at least $1-\alpha$ separately for malignant and benign cases. Since the final model is refitted on the full training fold the finite-sample guarantee is approximate \cite{b17} therefore check coverage practically.
+
+\section{Experimental Protocol}
+Use grouped 5-fold cross-validation repeated five times which give 25 outer folds with fixed seeds. All methods use identical splits for paired comparisons. Each training fold contains 455 patients and each test fold 114. All transformations, feature selection, choice of $k$, out-of-fold predictions, meta-learning, calibration, sensitivity thresholds and conformal quantiles are fitted using training data only. Test folds are used only for prediction. Error counts per 569 patients are calculated by summing predictions within each repeat and averaging in five repeats. The base learners use fixed settings: RBF-SVM ($C = 1$, $\gamma$ = scale), logistic regression ($C = 1$), random forest (100 trees), gradient boosting (80 trees, depth 2, learning rate 0.1), distance-weighted k-NN (15 neighbours), and MLP (layers (16, 8), $L_2$ penalty 0.01). Random forest, gradient boosting and k-NN probabilities are cut to $[0.01, 0.99]$ before logit transformation. We use scikit-learn 1.8.0 \cite{b18}. All baselines re-implement the choices in \cite{b2}; they are not reproductions of its notebook. Compare three SVM baselines: (i) grid-tuned SVM with training-set min--max scaling but test-set scaling using its own minimum and range; (ii) the same tuned SVM using training statistics for both sets and (iii) baseline (ii) with Platt calibration. tuning uses 3-fold inner cross-validation over $C \in \{0.1, 1, 10, 100\}$ and $\gamma \in \{1, 0.1, 0.01, 0.001\}$. also use E3 to the tuned SVM using its own cross-fitted calibration scores. A naive non-conformal baseline refer when $p \in (0.5 - w, 0.5 + w)$ with $w$ selected on training data to match the conformal escalation rate. Ablations remove correlation pruning and replace consensus ranking with ANOVA-$F$ ranking while maintaining pruning use all 30 features, remove calibration or replace the meta-learner with the average of the six base probabilities. Each base learner is also tested individually. Label metrics have accuracy, sensitivity, specificity, false negatives (FN) and false alarms (FP). Probability metrics have AUC, log-loss, Brier score and expected calibration error (ECE) \cite{b26} using eight equal-count bins on pooled predictions within each repeat. Decision cost is
+\[ \frac{r\,\mathrm{FN} + \mathrm{FP}}{n} \times 100. \]
+We compare methods using 25 paired fold differences. The primary test is the corrected resampled $t$-test \cite{b27} with variance inflation factor $1/25 + 1/4$ to check for overlapping training sets. The Wilcoxon signed-rank test \cite{b28} is a secondary check but ignores this overlap and may be anti-conservative. We use no multiple-comparison correction in around 20 comparisons so $p$-values are descriptive. Finally, analyze the effect of test-set scaling using 200 random, unstratified 80/20 splits and both SVM scaling pipelines.
+
+\begin{table}[t]
+\caption{Accuracy (\%) of the tuned SVM over 200 random 80/20 hold-out splits.}
+\centering\scriptsize\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Scaling & Mean & SD & Min & P5 & Median & P95 & Max & $\ge$97\%\\
+\midrule
+Test set's own range \cite{b2} & 92.8 & 5.4 & 69.3 & 82.5 & 94.7 & 98.2 & 100.0 & 23.5\%\\
+Training statistics & 97.5 & 1.2 & 91.2 & 95.6 & 97.4 & 99.1 & 100.0 & 71.0\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+Figures are means over the 25 outer folds unless stated, with standard deviations across folds after the $\pm$ sign. Error counts are per 569 patients (212 malignant, 357 benign).
+
+With training-set scaling (Table~I), median accuracy is 97.4\% (SD 1.2 points) and 71.0\% of splits reach 97\%. However, the 5th--95th percentile range is 95.6\%--99.1\% with an 8.8-point gap between the best and worst splits. Test-set scaling performs worse: mean accuracy falls to 92.8\% (SD 5.4 points) which range from 69.3\% to 100\% with only 23.5\% of splits reaching 97\%. Thus, 97\% accuracy is typical with training-set scaling but lies in the upper tail with test-set scaling. These results cannot tell if the specific split in \cite{b2} was beneficial. At the default threshold, the stack got $97.3 \pm 1.7$\% accuracy which match the training-scaled SVM ($97.3 \pm 1.2$\%; mean difference 0.0 points, corrected $p = 1.00$) and SVM + Platt (corrected $p = 0.97$). It wrok better than the test-scaled SVM by 5.1 points (corrected $p = 0.047$; Wilcoxon $p < 0.001$) which show a scaling effect rather than a modelling advantage. Test-set scaling gives 97.6\% sensitivity but only 89.0\% specificity which produce 39.2 false alarms per 569 patients as compared with 5.0--6.8 for other methods. Although did not analyze the basic mechanism, the observed effect is consistent with using a decision boundary learned using training-set statistics to test inputs scaled using different ranges.
+
+\begin{table}[t]
+\caption{Label-level performance on the 25 outer folds (fold mean $\pm$ SD, \%). Missed and FA are per 569 patients.}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+Method & Acc. & Sens. & Spec. & Missed & FA\\
+\midrule
+SVM grid, test-set scaling \cite{b2} & 92.2$\pm$4.6 & 97.6$\pm$3.6 & 89.0$\pm$8.0 & 5.2 & 39.2\\
+SVM grid, train-set scaling & 97.3$\pm$1.2 & 95.2$\pm$2.7 & 98.6$\pm$1.2 & 10.2 & 5.0\\
+SVM + Platt, $t$=0.5 & 97.3$\pm$1.2 & 95.9$\pm$2.5 & 98.1$\pm$1.4 & 8.6 & 6.8\\
+Stack, uncalibrated, $t$=0.5 & 97.3$\pm$1.7 & 96.0$\pm$3.1 & 98.1$\pm$1.7 & 8.6 & 6.8\\
+Stack + cal., $t$=0.5 & 97.3$\pm$1.7 & 96.0$\pm$3.1 & 98.2$\pm$1.7 & 8.6 & 6.6\\
+Stack + cal., sens. $\ge$0.98 & 93.2$\pm$3.3 & 98.0$\pm$2.6 & 90.4$\pm$5.9 & 4.2 & 34.4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Probability quality (means over folds; ECE over the five repeats).}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+Model & AUC & Log-loss & Brier & ECE\\
+\midrule
+Stack, calibrated & 0.9955 & 0.0767$\pm$0.0463 & 0.0201 & 0.0074\\
+Stack, uncalibrated & 0.9955 & 0.0785$\pm$0.0525 & 0.0204 & 0.0083\\
+SVM + Platt (tuned, 30 feat.) & 0.9946 & 0.0824$\pm$0.0328 & 0.0215 & 0.0121\\
+Average of six base learners & 0.9956 & 0.0858$\pm$0.0272 & 0.0220 & 0.0244\\
+SVM (base learner) & 0.9960 & 0.0717$\pm$0.0311 & 0.0191 & 0.0093\\
+Logistic regression & 0.9943 & 0.0857$\pm$0.0314 & 0.0225 & 0.0180\\
+Random forest & 0.9922 & 0.1191$\pm$0.0281 & 0.0316 & 0.0367\\
+Gradient boosting & 0.9917 & 0.1106$\pm$0.0518 & 0.0315 & 0.0104\\
+k-NN & 0.9897 & 0.1397$\pm$0.0639 & 0.0333 & 0.0247\\
+MLP & 0.9948 & 0.0936$\pm$0.0685 & 0.0241 & 0.0136\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All probabilistic models got an AUC of at least 0.99 (Table~III) which show strong ranking performance. The calibrated stack has the lowest ECE (0.0074) as compared with 0.0121 for SVM + Platt and 0.0083 for the uncalibrated stack and its reliability curve closely follows the diagonal (Fig.~\ref{fig:rel}). Its log-loss (0.0767) is lower than that of SVM + Platt (0.0824) and the uncalibrated stack (0.0785) but neither difference is significant (corrected $p = 0.68$ and 0.66). Thus, Platt calibration adds little which mostly because the logistic meta-learner already give well-calibrated probabilities. The stack is better calibrated than the average of the six base learners (ECE 0.0244) and the random forest (0.0367) but does not work better than its best individual model: the base SVM got a log-loss of 0.0717 versus 0.0767 for the stack (corrected $p = 0.69$).
+
+\begin{figure}[t]
+\centering\paperfig{fig2.png}
+\caption{Reliability of four probability estimates (8 equal-count bins, pooled outer folds).}
+\label{fig:rel}
+\end{figure}
+
+Table~IV and Fig.~\ref{fig:op} show that test sensitivity follows the training-set target: 97.0\% for $s = 0.97$, 98.0\% for $s = 0.98$ and 99.1\% for $s = 0.99$. The $s = 0.95$ setting matches the default threshold because of the cap at 0.5. At $s = 0.98$ missed malignant cases fall from 8.6 to 4.2 per 569 patients while false alarms rise from 6.6 to 34.4 which add around six false alarms per extra malignant case detected. This cost increases to 17 per case from $s = 0.98$ to 0.99 and 63 from $s = 0.99$ to 1.00. Per fold, the $s = 0.98$ rule misses 1.2 fewer malignant cases than the training-scaled SVM (corrected $p = 0.012$) and 0.88 fewer than the stack at threshold 0.5 (corrected $p = 0.105$; Wilcoxon $p < 0.001$). Thus, sensitivity gains need more false alarms and are a trade-off not a free improvement.
+
+\begin{table}[t]
+\caption{Operating points per 569 patients (mean of five repeats). Sensitivity is pooled: $1 - \text{Missed}/212$.}
+\centering\scriptsize
+\begin{tabular}{lccc}
+\toprule
+Method and rule & Missed & FA & Sens. (\%)\\
+\midrule
+Stack default, $t$=0.5 & 8.6 & 6.6 & 95.9\\
+Stack, sensitivity $\ge$0.95 & 8.4 & 7.4 & 96.0\\
+Stack, sensitivity $\ge$0.97 & 6.4 & 12.6 & 97.0\\
+Stack, sensitivity $\ge$0.98 & 4.2 & 34.4 & 98.0\\
+Stack, sensitivity $\ge$0.99 & 2.0 & 72.8 & 99.1\\
+Stack, sensitivity $\ge$1.00 & 0.8 & 147.8 & 99.6\\
+SVM, test-set scaling \cite{b2} & 5.2 & 39.2 & 97.5\\
+SVM, train-set scaling & 10.2 & 5.0 & 95.2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\paperfig{fig3.png}
+\caption{Operating points averaged over repeats. The curve sweeps the threshold of the calibrated stack.}
+\label{fig:op}
+\end{figure}
+
+For $r \le 3$, methods using training-set scaling have similar costs which differ by 0.8 (Table~V). At $r = 10$, the calibrated stack with $t = 1/(1+r)$ has a cost of 12.13, compared with 16.27 for the same model at $t = 0.5$ and 18.80 for the SVM grid at 0.5 which reduce cost by 25\% and 35\%. At $r = 20$, costs are 20.18, 31.39, and 36.73 which give reductions of 36\% and 45\%. These gains depend on calibrated probabilities and SVM + Platt also benefits with costs of 12.16 at $r = 10$ and 15.82 at $r = 20$ which work better than the stack at $r = 20$. The reason for this difference was not analyzed. The uncalibrated stack has a similar cost to the calibrated stack at $r = 20$ (20.28 versus 20.18) consistent with the meta-learner already give well-calibrated probabilities. As expected, the sensitivity-constrained rule is not cost-optimal because it targets sensitivity rather than the cost ratio.
+
+\begin{table}[t]
+\caption{Expected cost per 100 patients (units of one false alarm), mean of five repeats.}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Method & $r$=1 & 2 & 3 & 5 & 10 & 20\\
+\midrule
+SVM grid, test-set scaling \cite{b2}, $t$=0.5 & 7.80 & 8.72 & 9.63 & 11.46 & 16.03 & 25.17\\
+SVM grid, train-set scaling, $t$=0.5 & 2.67 & 4.46 & 6.26 & 9.84 & 18.80 & 36.73\\
+Stack, uncal., $t$=1/(1+$r$) & 2.71 & 4.32 & 5.48 & 7.94 & 12.09 & 20.28\\
+Stack + cal., $t$=0.5 & 2.67 & 4.18 & 5.69 & 8.72 & 16.27 & 31.39\\
+Stack + cal., $t$=1/(1+$r$) & 2.67 & 4.36 & 5.52 & 7.70 & 12.13 & 20.18\\
+SVM + Platt, $t$=1/(1+$r$) & 2.71 & 4.64 & 5.73 & 7.91 & 12.16 & 15.82\\
+Stack + cal., sens. $\ge$0.98 & 6.78 & 7.52 & 8.26 & 9.74 & 13.43 & 20.81\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~VI and Fig.~\ref{fig:conf} show that the stack's observed malignant-class coverage meets or go beyond targets of 99\%, 98\%, 95\%, and 90\% and got 99.6\%, 98.4\%, 95.8\%, and 91.2\%. Benign-class coverage is 99.2\%, 97.8\%, 95.1\%, and 91.0\% which meet three of four targets. All other results in Table~VI are within 0.5 percentage points of their targets such as 97.8\% benign coverage against 98\% at $\alpha = 0.02$ and 89.5\% malignant coverage for the SVM variant against 90\% at $\alpha = 0.10$. These differences are small relative to the fold-to-fold SD of 2--4 points and are consistent with the approximate validity of cross-conformal calibration \cite{b17}.
+
+\begin{figure}[t]
+\centering\paperfig{fig4.png}
+\caption{Automatic errors and deferrals of the conformal layer on the calibrated stack, per 569 patients.}
+\label{fig:conf}
+\end{figure}
+
+The deferral rate is not monotonic in $\alpha$. At $\alpha = 0.01$, strict prediction sets cause 27.3\% of patients (155 per 569) to be deferred which make this setting impractical. At $\alpha = 0.10$ a typical cases give empty sets and deferral got 8.2\%. Among the tested levels, $\alpha = 0.05$ gives the lowest deferral rate: 2.8\% (16 patients: 4 malignant and 12 benign) with 98.1\% accuracy in automatic decisions.
+
+Compared with the default threshold, conformal deferral at $\alpha = 0.05$ reduces missed malignant cases from 8.6 to 5.0 per 569 patients (paired difference $-0.72$ per fold, corrected $p = 0.060$) while false alarms fall from 6.6 to 5.6 (corrected $p = 0.70$). Neither difference is statistically significant. Compared with the sensitivity rule at $s = 0.98$ (4.2 missed cases and 34.4 false alarms) conformal deferral trades around 29 fewer false alarms for 16 referrals and 0.8 additional missed cases. At $\alpha = 0.10$ it gives 3.8 missed cases and 0.4 false alarms but defer 46.6 patients.
+
+Only the reduction in missed cases at $\alpha = 0.01$ is statistically significant (paired difference $-1.56$ per fold, corrected $p = 0.020$) but this need deferring 27.3\% of patients. A naive probability band matched to the conformal deferral rate performs differently: at $\alpha = 0.05$ it gives 6.6 missed cases and 2.4 false alarms as compared with 5.0 and 5.6 for conformal prediction. Neither difference is significant (corrected $p = 0.35$ and 0.22). Thus, conformal prediction gives clear, checkable class-wise coverage rather than lower total error.
+
+Using the same conformal layer to the tuned SVM gives similar results at $\alpha = 0.05$: 95.3\% malignant coverage, 2.8\% deferral, 4.6 missed cases and 7.0 false alarms. Therefore, the benefit comes from calibrated probabilities and conformal calibration not specifically from stacking.
+
+\begin{table*}[t]
+\caption{Class-conditional conformal deferral (per 569 patients, mean of five repeats; coverage is the fold mean). Cov. M and Cov. B are the observed fractions of malignant and benign test cases whose true label is in the prediction set; the target for both is $1-\alpha$. Missed and FA count \textit{automatic} decisions only; deferred cases are counted separately.}
+\centering\footnotesize
+\begin{tabular}{llrrrrrr}
+\toprule
+Model & $\alpha$ & Cov. M (\%) & Cov. B (\%) & Defer (\%) & Missed & FA & Deferred\\
+\midrule
+Stack, default $t$=0.5 & -- & -- & -- & 0.0 & 8.6 & 6.6 & 0.0\\
+\midrule
+Stack + conformal & 0.01 & 99.6 & 99.2 & 27.3 & 0.8 & 3.0 & 155.4\\
+Stack + conformal & 0.02 & 98.4 & 97.8 & 8.2 & 3.4 & 7.8 & 46.4\\
+Stack + conformal & 0.05 & 95.8 & 95.1 & 2.8 & 5.0 & 5.6 & 16.0\\
+Stack + conformal & 0.1 & 91.2 & 91.0 & 8.2 & 3.8 & 0.4 & 46.6\\
+\midrule
+SVM + conformal & 0.01 & 99.3 & 98.9 & 33.2 & 1.4 & 4.0 & 188.8\\
+SVM + conformal & 0.02 & 98.3 & 97.6 & 5.6 & 3.6 & 8.4 & 31.6\\
+SVM + conformal & 0.05 & 95.3 & 95.0 & 2.8 & 4.6 & 7.0 & 16.2\\
+SVM + conformal & 0.1 & 89.5 & 91.0 & 9.0 & 2.8 & 0.2 & 51.4\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+CFR-P selects an average of 12.8 features ($k = 8$ in 3 folds, 12 in 11, and 15 in 11) with only 0.4 highly correlated pairs per fold (Table~VII). Without pruning the consensus ranking retain 19.4 features and 25 pairs with correlation more than 0.90 but log-loss does not differ significantly (0.0821 vs. 0.0767, corrected $p = 0.63$). Thus, pruning reduces redundancy without measurable performance loss. Using all 30 features gives a log-loss of 0.0737 (corrected $p = 0.73$) which show no clear benefit from feature reduction.
+
+ANOVA-$F$ ranking with pruning gives better point estimates than the four-scorer consensus: 98.1\% vs. 97.3\% accuracy and 0.0665 vs. 0.0767 log-loss. The difference is significant under Wilcoxon ($p = 0.012$) but not under the corrected test ($p = 0.34$); therefore, consensus ranking shows no proven advantage. Five features are selected in all 25 folds: worst area, area error, worst texture, worst smoothness and worst symmetry. Permutation importance on the first repeat's held-out folds is highest for worst area (0.183 increase in log-loss), mean concave points (0.147), worst concavity (0.110), worst concave points (0.110) and area error (0.102). Because importance is shared in correlated features and pruning removes some features these values show only the retained subset.
+
+\begin{table}[t]
+\caption{Feature-selection ablation (calibrated stack throughout).}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Variant & Feat. & Pairs$>$0.90 & Acc. & Log-loss & Brier & ECE\\
+\midrule
+Full CFR-P & 12.8 & 0.4 & 97.3 & 0.0767 & 0.0201 & 0.0074\\
+No pruning & 19.4 & 25.4 & 97.5 & 0.0821 & 0.0200 & 0.0102\\
+ANOVA-F only, pruned & 12.4 & 0.1 & 98.1 & 0.0665 & 0.0164 & 0.0089\\
+All 30 features & 30 & 26 & 97.6 & 0.0737 & 0.0182 & 0.0097\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+On WDBC the presented pipeline matches the tuned RBF-SVM at 97.3\% accuracy but does not work better than it. Differences below 0.5 percentage points show only three patients out of 569 and cannot be accurately verified using 25 related folds, given the 1.2--1.7 point fold-to-fold standard deviations. The four-scorer consensus did not improve on ANOVA-F alone and stacking did not work better than its best base learner. Therefore, small stacking gains such as the 0.6-point improvement stated in \cite{b8} should be explained in light of this variability. The findings state five practical lessons. First, testing choices matter: test-set scaling reduces accuracy by 5.1 points and increases false alarms about eightfold while a single 80/20 split can give an 8.8-point accuracy range even with correct scaling. Second, a sensitivity target selected using out-of-fold training predictions transfers to unseen data which allow the operating point to be chosen in advance and tested. Third, the marginal false alarms per additional detection (about 6, 17, and 63 along the curve) help clinical teams analyze trade-offs; choosing $r$ determines the operating point. Fourth, conformal deferral give approximate out-of-sample class-wise coverage with an adjustable review workload (2.8\% at $\alpha = 0.05$) and works equally well with a tuned SVM. Fifth, correlation pruning reduces the feature set to 13 features with little redundancy and no loss of accuracy. many different limitations remain. The dataset is small comes from a single source contains 212 positive cases and has no external validation. conformal coverage is approximate because calibration uses cross-fitted scores before the final model is refitted \cite{b17}. The corrected resampled test is conservative and has low power with 25 folds while the Wilcoxon test is anti-conservative; no multiple-testing correction was used. The SVM baselines repeat the choices in \cite{b2} rather than repeating its notebook. The base learners were intentionally untuned so a tuned ensemble may behave differently. ECE with eight bins over 569 predictions is noisy and permutation importance uses only five folds. Low-$\alpha$ deferral may be impractical and deferral costs and pathologist workload were not modelled. Finally, the model depend on features taken by a specific laboratory pipeline. This is a methodological study not a clinical validation or a tool for patient care.
+
+\section{Conclusion}
+We tested a calibrated stacking classifier with consensus-ranked, correlation-pruned features using repeated nested cross-validation on WDBC. Its accuracy (97.3\%) and AUC (0.996) match those of a tuned SVM which show no significant classification improvement. However, the testing revealed that test-set scaling increases false alarms from 5 to 39 per 569 patients which is a training-based sensitivity threshold meets its target on unseen data and calibrated probabilities reduce expected cost by 36\%--45\% at a cost ratio of 20. Class-conditional conformal prediction also meets its class-wise coverage targets while deferring 2.8\% of patients for review. In short, testing quality and decision rules matter more than model complexity on WDBC. The code used to create all tables and figures is given with the submission. Future work should validate the method on an independent FNA dataset, compare tuned and untuned ensembles and determine deferral thresholds based on available pathologist review capacity.
+
+\def\IEEEbibitemsep{0pt}\def\IEEEbibfont{\fontsize{7}{7.3}\selectfont}
+\begin{thebibliography}{28}
+\bibitem{b1} W. N. Street, W. H. Wolberg and O. L. Mangasarian, ``Nuclear feature extraction for breast tumor diagnosis,'' in \textit{Proc. IS\&T/SPIE Int. Symp. Electronic Imaging}, vol. 1905, 1993, pp. 861--870.
+\bibitem{b2} gscdit, ``Breast-Cancer-Detection,'' GitHub repository. [Online]. Available: https://github.com/gscdit/Breast-Cancer-Detection
+\bibitem{b3} G. C. Cawley and N. L. C. Talbot, ``On over-fitting in model selection and subsequent selection bias in performance evaluation,'' \textit{J. Mach. Learn. Res.}, vol. 11, pp. 2079--2107, 2010.
+\bibitem{b4} S. Varma and R. Simon, ``Bias in error estimation when using cross-validation for model selection,'' \textit{BMC Bioinformatics}, vol. 7, art. 91, 2006.
+\bibitem{b5} A. Mert, N. Kilic, E. Bilgili and A. Akan, ``Breast cancer detection with reduced feature set,'' \textit{Comput. Math. Methods Med.}, vol. 2015, art. 265138, 2015.
+\bibitem{b6} M. F. Akay, ``Support vector machines combined with feature selection for breast cancer diagnosis,'' \textit{Expert Syst. Appl.}, vol. 36, no. 2, pp. 3240--3247, 2009.
+\bibitem{b7} D. H. Wolpert, ``Stacked generalization,'' \textit{Neural Networks}, vol. 5, no. 2, pp. 241--259, 1992.
+\bibitem{b8} F. Gurcan, ``Enhancing breast cancer prediction through stacking ensemble and deep learning integration,'' \textit{PeerJ Comput. Sci.}, vol. 11, art. e2461, 2025, doi: 10.7717/peerj-cs.2461.
+\bibitem{b9} I. Guyon and A. Elisseeff, ``An introduction to variable and feature selection,'' \textit{J. Mach. Learn. Res.}, vol. 3, pp. 1157--1182, 2003.
+\bibitem{b10} S. Kapoor and A. Narayanan, ``Leakage and the reproducibility crisis in machine-learning-based science,'' \textit{Patterns}, vol. 4, no. 9, art. 100804, 2023.
+\bibitem{b11} A. Niculescu-Mizil and R. Caruana, ``Predicting good probabilities with supervised learning,'' in \textit{Proc. ICML}, 2005, pp. 625--632.
+\bibitem{b12} J. C. Platt, ``Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods,'' in \textit{Advances in Large Margin Classifiers}. MIT Press, 1999, pp. 61--74.
+\bibitem{b13} C. Elkan, ``The foundations of cost-sensitive learning,'' in \textit{Proc. IJCAI}, 2001, pp. 973--978.
+\bibitem{b14} R. El-Yaniv and Y. Wiener, ``On the foundations of noise-free selective classification,'' \textit{J. Mach. Learn. Res.}, vol. 11, pp. 1605--1641, 2010.
+\bibitem{b15} V. Vovk, A. Gammerman and G. Shafer, \textit{Algorithmic Learning in a Random World}. New York, NY, USA: Springer, 2005.
+\bibitem{b16} A. N. Angelopoulos and S. Bates, ``Conformal prediction: A gentle introduction,'' \textit{Found. Trends Mach. Learn.}, vol. 16, no. 4, 2023.
+\bibitem{b17} V. Vovk, ``Cross-conformal predictors,'' \textit{Ann. Math. Artif. Intell.}, vol. 74, no. 1--2, pp. 9--28, 2015.
+\bibitem{b18} F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{b19} I.-K. Yeo and R. A. Johnson, ``A new family of power transformations to improve normality or symmetry,'' \textit{Biometrika}, vol. 87, no. 4, pp. 954--959, 2000.
+\bibitem{b20} A. Kraskov, H. St\"ogbauer and P. Grassberger, ``Estimating mutual information,'' \textit{Phys. Rev. E}, vol. 69, art. 066138, 2004.
+\bibitem{b21} R. Tibshirani, ``Regression shrinkage and selection via the lasso,'' \textit{J. R. Stat. Soc. B}, vol. 58, no. 1, pp. 267--288, 1996.
+\bibitem{b22} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001.
+\bibitem{b23} C. Dwork, R. Kumar, M. Naor and D. Sivakumar, ``Rank aggregation methods for the web,'' in \textit{Proc. WWW}, 2001, pp. 613--622.
+\bibitem{b24} C. Cortes and V. Vapnik, ``Support-vector networks,'' \textit{Mach. Learn.}, vol. 20, no. 3, pp. 273--297, 1995.
+\bibitem{b25} J. H. Friedman, ``Greedy function approximation: A gradient boosting machine,'' \textit{Ann. Statist.}, vol. 29, no. 5, pp. 1189--1232, 2001.
+\bibitem{b26} M. P. Naeini, G. F. Cooper and M. Hauskrecht, ``Obtaining well calibrated probabilities using Bayesian binning,'' in \textit{Proc. AAAI}, 2015, pp. 2901--2907.
+\bibitem{b27} C. Nadeau and Y. Bengio, ``Inference for the generalization error,'' \textit{Mach. Learn.}, vol. 52, no. 3, pp. 239--281, 2003.
+\bibitem{b28} J. Dem\v{s}ar, ``Statistical comparisons of classifiers over multiple data sets,'' \textit{J. Mach. Learn. Res.}, vol. 7, pp. 1--30, 2006.
+\end{thebibliography}
+
+\end{document}
