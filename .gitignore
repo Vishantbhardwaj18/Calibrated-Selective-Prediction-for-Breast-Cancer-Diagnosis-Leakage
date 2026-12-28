@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+*.pkl
+run.log
+/fig_*.png
+/analysis.json
+/conformal.json
+/holdout.json
+/features.json
